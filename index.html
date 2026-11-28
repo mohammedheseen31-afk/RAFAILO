@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رافايلو | RAFAILO - نظام الطلبات الذكي</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خطوط عربية عصرية (Cairo & Tajawal) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- مكتبة توليد رموز QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                        tajawal: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            300: '#6ee7b7',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                            950: '#022c22',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f4f7f5;
+            color: #1f2937;
+            overflow-x: hidden;
+        }
+
+        /* شريط تمرير مخصص أنيق */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #ecfdf5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #059669;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #064e3b;
+        }
+
+        /* تأثير وميض للإشعار الجديد عند البارستا */
+        @keyframes pulse-border {
+            0%, 100% { border-color: #10b981; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { border-color: #f59e0b; box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+        }
+        .new-order-pulse {
+            animation: pulse-border 2s infinite;
+        }
+
+        /* إخفاء شريط التمرير في قائمة الأقسام مع إبقاء التمرير */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* تنسيقات الطباعة لبطاقات الباركود */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-qr-area, #printable-qr-area * {
+                visibility: visible;
+            }
+            #printable-qr-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 20px;
+                background: white;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- شريط الإشعارات العلوي (Toast Notification) -->
+    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-[100] flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+    <!-- الشريط العلوي (Navbar) -->
+    <header class="bg-emerald-900 text-white shadow-xl sticky top-0 z-40 border-b border-emerald-700/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <!-- الشعار -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('customer')">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg border border-emerald-300/40">
+                    <i data-lucide="coffee" class="w-7 h-7 text-emerald-950 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-wide text-white flex items-center gap-2">
+                        <span>رافايلو</span>
+                        <span class="text-emerald-300 font-extrabold text-lg sm:text-xl">| RAFAILO</span>
+                    </h1>
+                    <p class="text-xs text-emerald-200/80 font-tajawal">مذاق القهوة الفاخرة بين يديك</p>
+                </div>
+            </div>
+
+            <!-- أزرار التنقل -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- زر متابعة طلب الزبون إن وجد -->
+                <button id="nav-track-btn" onclick="openOrderTrackerModal()" class="hidden items-center gap-2 bg-amber-500 hover:bg-amber-600 text-emerald-950 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm transition shadow-md animate-bounce">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span>متابعة طلبي</span>
+                </button>
+
+                <!-- زر السلة للموبايل والتابلت -->
+                <button id="nav-cart-btn" onclick="toggleMobileCart()" class="relative bg-emerald-800 hover:bg-emerald-700 text-white p-2.5 sm:px-4 sm:py-2.5 rounded-xl border border-emerald-600/50 transition flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-emerald-300"></i>
+                    <span class="hidden sm:inline font-bold text-sm">السلة</span>
+                    <span id="cart-badge" class="bg-amber-400 text-emerald-950 text-xs font-black px-2 py-0.5 rounded-full">0</span>
+                </button>
+
+                <!-- زر دخول الإدارة والبارستا أو العودة للمنيو -->
+                <button id="admin-nav-btn" onclick="handleAdminNavClick()" class="bg-emerald-950/80 hover:bg-emerald-950 text-emerald-200 hover:text-white px-3 sm:px-4 py-2.5 rounded-xl border border-emerald-700/70 transition flex items-center gap-2 text-xs sm:text-sm font-bold">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                    <span id="admin-nav-text">لوحة البارستا والإدارة</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- أولاً: واجهة الزبون (Customer View)                                    -->
+    <!-- ===================================================================== -->
+    <main id="customer-view" class="flex-1">
+        <!-- بانر ترحيبي فاخر -->
+        <section class="relative bg-gradient-to-l from-emerald-950 via-emerald-900 to-emerald-800 text-white py-10 sm:py-14 px-4 overflow-hidden">
+            <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:20px_20px]"></div>
+            <div class="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
+                <div class="text-center md:text-right max-w-2xl">
+                    <div class="inline-flex items-center gap-2 bg-emerald-800/80 border border-emerald-600/50 px-4 py-1.5 rounded-full text-emerald-200 text-xs sm:text-sm font-bold mb-4">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span>اطلب مباشرة من ترابيزتك ويصلك فوراً</span>
+                    </div>
+                    <h2 class="text-3xl sm:text-5xl font-black leading-tight mb-4">
+                        استمتع بتجربة قهوة استثنائية في <span class="text-emerald-300">RAFAILO</span>
+                    </h2>
+                    <p class="text-emerald-100/90 text-sm sm:text-lg font-tajawal leading-relaxed mb-6">
+                        اختر مشروبك المفضل، خصص درجة السكر والإضافات على ذوقك، وسيبدأ البارستا بتحضيره فوراً بكل حب.
+                    </p>
+                    <!-- شارة رقم الترابيزة إذا تم مسح الباركود -->
+                    <div id="scanned-table-banner" class="hidden inline-flex items-center gap-3 bg-amber-400/20 border border-amber-400 text-amber-200 px-5 py-2.5 rounded-2xl font-bold text-sm">
+                        <i data-lucide="qr-code" class="w-5 h-5 text-amber-400"></i>
+                        <span>أهلاً بك! أنت تطلب الآن من: <strong id="scanned-table-label" class="text-white text-base">ترابيزة رقم --</strong></span>
+                    </div>
+                </div>
+
+                <!-- بطاقة تواصل واتساب السريع -->
+                <div class="bg-emerald-950/60 backdrop-blur-md border border-emerald-700/60 p-5 rounded-3xl w-full md:w-80 shadow-2xl">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-base">خدمة سريعة وذكية</h3>
+                            <p class="text-xs text-emerald-300">إشعار فوري للبارستا</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-emerald-100/80 leading-relaxed mb-4">
+                        بمجرد تأكيد طلبك، يظهر مباشرة على شاشة البارستا مع إمكانية إرسال نسخة عبر واتساب الكافيه.
+                    </p>
+                    <a href="https://wa.me/201097247712" target="_blank" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-lg">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                        <span>تواصل مع الكافيه واتساب</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- محتوى المنيو والسلة -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex flex-col lg:flex-row gap-8 items-start">
+                
+                <!-- القسم الأيمن: البحث، الأقسام، والمنتجات -->
+                <div class="w-full lg:w-2/3">
+                    <!-- شريط البحث -->
+                    <div class="relative mb-6">
+                        <input type="text" id="menu-search" oninput="filterMenu()" placeholder="ابحث عن مشروبك أو حلوياتك المفضلة (مثال: لاتيه، موكا، تشيز كيك)..." class="w-full bg-white border-2 border-emerald-100 focus:border-emerald-600 rounded-2xl py-3.5 pr-12 pl-4 text-gray-800 font-medium shadow-sm outline-none transition">
+                        <i data-lucide="search" class="w-5 h-5 text-emerald-600 absolute right-4 top-1/2 transform -translate-y-1/2"></i>
+                    </div>
+
+                    <!-- شريط أقسام المنيو -->
+                    <div id="categories-bar" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-4 mb-6">
+                        <!-- يتم توليد الأقسام ديناميكياً -->
+                    </div>
+
+                    <!-- شبكة المنتجات -->
+                    <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <!-- يتم توليد بطاقات المنتجات ديناميكياً -->
+                    </div>
+                </div>
+
+                <!-- القسم الأيسر: سلة الطلبات (للشاشات الكبيرة) -->
+                <aside id="desktop-cart-aside" class="w-full lg:w-1/3 bg-white rounded-3xl shadow-xl border border-emerald-100 p-6 sticky top-24">
+                    <div class="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-lg text-emerald-950">سلة طلباتك</h3>
+                                <p class="text-xs text-gray-500">راجع اختياراتك وأكمل الطلب</p>
+                            </div>
+                        </div>
+                        <button onclick="clearCart()" class="text-xs text-red-500 hover:text-red-700 font-bold underline">إفراغ السلة</button>
+                    </div>
+
+                    <!-- عناصر السلة -->
+                    <div id="cart-items-container" class="space-y-3 max-h-72 overflow-y-auto pl-1 mb-5">
+                        <!-- يتم ملؤها ديناميكياً -->
+                    </div>
+
+                    <!-- بيانات الزبون والترابيزة -->
+                    <div class="bg-emerald-50/70 rounded-2xl p-4 border border-emerald-100 space-y-3 mb-5">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 mb-1">اسمك الكريم <span class="text-red-500">*</span></label>
+                            <input type="text" id="customer-name" placeholder="أدخل اسمك هنا..." class="w-full bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 mb-1">رقم الترابيزة <span class="text-red-500">*</span></label>
+                            <input type="text" id="table-number" placeholder="مثال: 5 أو ترابيزة VIP" class="w-full bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm outline-none">
+                        </div>
+                    </div>
+
+                    <!-- الإجمالي وزر التأكيد -->
+                    <div class="border-t border-gray-100 pt-4">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-gray-600 font-bold">الإجمالي الكلي:</span>
+                            <span id="cart-total-price" class="text-2xl font-black text-emerald-800">0 ج.م</span>
+                        </div>
+                        <button onclick="submitOrder()" id="confirm-order-btn" class="w-full py-3.5 px-6 bg-gradient-to-l from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 text-white font-extrabold rounded-2xl shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 text-base">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>تأكيد الطلب الآن</span>
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ثانياً: لوحة تحكم البارستا والمدير (Admin & Barista Dashboard)         -->
+    <!-- ===================================================================== -->
+    <section id="admin-view" class="hidden flex-1 bg-gray-50 pb-12">
+        <!-- شريط علوي للوحة التحكم -->
+        <div class="bg-emerald-950 text-white py-5 px-4 border-b border-emerald-800">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                        <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-black text-white">لوحة تحكم البارستا والإدارة - RAFAILO</h2>
+                        <p class="text-xs text-emerald-300">إدارة الطلبات الفورية، المنيو، المبيعات، وباركود الترابيزات</p>
+                    </div>
+                </div>
+
+                <!-- أزرار التحكم بالصوت والمحاكاة وتسجيل الخروج -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="sound-toggle-btn" onclick="toggleAudioAlert()" class="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border border-emerald-600/50 transition">
+                        <i data-lucide="volume-2" id="sound-icon" class="w-4 h-4 text-emerald-300"></i>
+                        <span id="sound-status-text">التنبيه الصوتي: مُفعّل</span>
+                    </button>
+
+                    <button onclick="simulateTestOrder()" class="bg-amber-500 hover:bg-amber-600 text-emerald-950 px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 shadow transition">
+                        <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                        <span>تجربة وصول أوردر</span>
+                    </button>
+
+                    <button onclick="logoutAdmin()" class="bg-red-600/90 hover:bg-red-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span>تسجيل خروج</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- تبويبات لوحة التحكم -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+            <div class="bg-white p-2 rounded-2xl shadow-sm border border-gray-200 flex flex-wrap gap-2 mb-6">
+                <button onclick="switchAdminTab('barista')" id="tab-btn-barista" class="flex-1 min-w-[140px] py-3 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition bg-emerald-800 text-white shadow">
+                    <i data-lucide="coffee" class="w-4 h-4"></i>
+                    <span>شاشة البارستا (الطلبات الفورية)</span>
+                    <span id="new-orders-counter" class="bg-amber-400 text-emerald-950 text-xs font-black px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchAdminTab('manager')" id="tab-btn-manager" class="flex-1 min-w-[140px] py-3 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition text-gray-600 hover:bg-emerald-50">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                    <span>إدارة المنيو والمبيعات</span>
+                </button>
+                <button onclick="switchAdminTab('qr')" id="tab-btn-qr" class="flex-1 min-w-[140px] py-3 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition text-gray-600 hover:bg-emerald-50">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    <span>باركود الترابيزات (QR)</span>
+                </button>
+            </div>
+
+            <!-- التبويب الأول: شاشة البارستا (Live Orders) -->
+            <div id="admin-tab-barista" class="space-y-6">
+                <!-- شريط تصفية الطلبات -->
+                <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-gray-200">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="filterOrders('all')" class="order-filter-btn active bg-emerald-800 text-white px-4 py-2 rounded-xl text-xs font-bold transition" data-status="all">الكل</button>
+                        <button onclick="filterOrders('طلب جديد')" class="order-filter-btn bg-gray-100 text-gray-700 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold transition" data-status="طلب جديد">طلبات جديدة</button>
+                        <button onclick="filterOrders('جاري التحضير')" class="order-filter-btn bg-gray-100 text-gray-700 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold transition" data-status="جاري التحضير">جاري التحضير</button>
+                        <button onclick="filterOrders('جاهز للاستلام')" class="order-filter-btn bg-gray-100 text-gray-700 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold transition" data-status="جاهز للاستلام">جاهز للاستلام</button>
+                        <button onclick="filterOrders('تم التسليم')" class="order-filter-btn bg-gray-100 text-gray-700 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold transition" data-status="تم التسليم">تم التسليم</button>
+                    </div>
+                    <div class="text-xs text-gray-500 font-bold flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span>متصل بالنظام اللحظي المباشر</span>
+                    </div>
+                </div>
+
+                <!-- شبكة بطاقات الطلبات -->
+                <div id="barista-orders-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- يتم عرض الطلبات الحية هنا -->
+                </div>
+            </div>
+
+            <!-- التبويب الثاني: إدارة المنيو والمبيعات (Manager Panel) -->
+            <div id="admin-tab-manager" class="hidden space-y-6">
+                <!-- بطاقات الإحصائيات اليومية -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <i data-lucide="banknote" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-bold">إجمالي المبيعات</p>
+                            <h4 id="stat-total-sales" class="text-2xl font-black text-emerald-950">0 ج.م</h4>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                            <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-bold">عدد الأوردرات الكلي</p>
+                            <h4 id="stat-total-orders" class="text-2xl font-black text-emerald-950">0</h4>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                            <i data-lucide="cup-soda" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-bold">عدد المنتجات بالمنيو</p>
+                            <h4 id="stat-total-products" class="text-2xl font-black text-emerald-950">0</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- إدارة أقسام المنيو -->
+                <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
+                    <h3 class="text-base font-extrabold text-emerald-950 mb-3 flex items-center gap-2">
+                        <i data-lucide="folder-plus" class="w-5 h-5 text-emerald-600"></i>
+                        <span>إدارة أقسام المنيو</span>
+                    </h3>
+                    <div class="flex flex-wrap gap-2 mb-4" id="admin-categories-list"></div>
+                    <div class="flex gap-2 max-w-md">
+                        <input type="text" id="new-category-name" placeholder="اسم القسم الجديد..." class="flex-1 border border-gray-300 rounded-xl px-3.5 py-2 text-sm outline-none focus:border-emerald-600">
+                        <button onclick="addNewCategory()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2 rounded-xl text-xs transition">إضافة قسم</button>
+                    </div>
+                </div>
+
+                <!-- إدارة المنتجات -->
+                <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                        <h3 class="text-base font-extrabold text-emerald-950 flex items-center gap-2">
+                            <i data-lucide="list-plus" class="w-5 h-5 text-emerald-600"></i>
+                            <span>قائمة المنتجات والأسعار</span>
+                        </h3>
+                        <button onclick="openProductFormModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow transition">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>إضافة منتج جديد</span>
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse">
+                            <thead>
+                                <tr class="bg-emerald-50 text-emerald-950 text-xs font-extrabold border-b border-emerald-200">
+                                    <th class="p-3.5 rounded-tr-xl">المنتج</th>
+                                    <th class="p-3.5">القسم</th>
+                                    <th class="p-3.5">السعر</th>
+                                    <th class="p-3.5">الحالة</th>
+                                    <th class="p-3.5 rounded-tl-xl text-center">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-products-tbody" class="divide-y divide-gray-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- التبويب الثالث: مولد الباركود للترابيزات (QR Code Generator) -->
+            <div id="admin-tab-qr" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
+                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-emerald-950 flex items-center gap-2">
+                                <i data-lucide="qr-code" class="w-5 h-5 text-emerald-600"></i>
+                                <span>توليد وطباعة باركود الترابيزات (RAFAILO)</span>
+                            </h3>
+                            <p class="text-xs text-gray-500 mt-1">عند مسح الزبون للباركود بكاميرا الهاتف، يفتح المنيو مباشرة ويتم تحديد رقم الترابيزة تلقائياً.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="number" id="qr-table-count" value="8" min="1" max="50" class="w-24 border border-gray-300 rounded-xl px-3 py-2 text-sm font-bold text-center outline-none focus:border-emerald-600">
+                            <button onclick="generateTableQRCodes()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                <span>توليد الباركود</span>
+                            </button>
+                            <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-600 text-emerald-950 font-extrabold px-4 py-2.5 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                                <i data-lucide="printer" class="w-4 h-4"></i>
+                                <span>طباعة البطاقات</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- منطقة عرض وطباعة بطاقات QR -->
+                    <div id="printable-qr-area" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                        <!-- يتم توليد بطاقات الباركود هنا -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- النوافذ المنبثقة (Modals)                                             -->
+    <!-- ===================================================================== -->
+
+    <!-- 1. نافذة تخصيص المنتج قبل الإضافة للسلة -->
+    <div id="product-customize-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-100 animate-fade-in">
+            <div class="relative h-48 bg-emerald-900">
+                <img id="modal-prod-img" src="" alt="" class="w-full h-full object-cover opacity-90">
+                <button onclick="closeCustomizeModal()" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-4 text-white">
+                    <span id="modal-prod-cat" class="text-xs bg-emerald-600 px-2.5 py-0.5 rounded-full font-bold"></span>
+                    <h3 id="modal-prod-name" class="text-xl font-black mt-1"></h3>
+                </div>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[65vh] overflow-y-auto">
+                <!-- اختيار الحجم -->
+                <div id="size-selection-group">
+                    <label class="block text-sm font-extrabold text-emerald-950 mb-2">اختر الحجم:</label>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drink-size" value="صغير" data-extra="0" class="peer hidden" checked onchange="updateModalPrice()">
+                            <div class="border-2 border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 rounded-xl p-2.5 text-center transition">
+                                <p class="font-bold text-sm text-gray-800">صغير</p>
+                                <p class="text-xs text-emerald-700 font-bold">السعر الأساسي</p>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drink-size" value="وسط" data-extra="10" class="peer hidden" onchange="updateModalPrice()">
+                            <div class="border-2 border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 rounded-xl p-2.5 text-center transition">
+                                <p class="font-bold text-sm text-gray-800">وسط</p>
+                                <p class="text-xs text-emerald-700 font-bold">+10 ج.م</p>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drink-size" value="كبير" data-extra="20" class="peer hidden" onchange="updateModalPrice()">
+                            <div class="border-2 border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 rounded-xl p-2.5 text-center transition">
+                                <p class="font-bold text-sm text-gray-800">كبير</p>
+                                <p class="text-xs text-emerald-700 font-bold">+20 ج.م</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- اختيار كمية السكر -->
+                <div id="sugar-selection-group">
+                    <label class="block text-sm font-extrabold text-emerald-950 mb-2">درجة السكر:</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sugar-level" value="بدون سكر" class="peer hidden">
+                            <div class="border border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white rounded-xl py-2 px-2 text-center text-xs font-bold transition">بدون سكر</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sugar-level" value="سكر خفيف" class="peer hidden">
+                            <div class="border border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white rounded-xl py-2 px-2 text-center text-xs font-bold transition">سكر خفيف</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sugar-level" value="مظبوط" class="peer hidden" checked>
+                            <div class="border border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white rounded-xl py-2 px-2 text-center text-xs font-bold transition">مظبوط</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sugar-level" value="سكر زيادة" class="peer hidden">
+                            <div class="border border-gray-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white rounded-xl py-2 px-2 text-center text-xs font-bold transition">سكر زيادة</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- الإضافات -->
+                <div>
+                    <label class="block text-sm font-extrabold text-emerald-950 mb-2">إضافات مميزة (اختياري):</label>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="شوت إسبريسو إضافي" data-price="15" onchange="updateModalPrice()">
+                                <span class="font-bold">شوت إسبريسو</span>
+                            </div>
+                            <span class="text-emerald-700 font-bold">+15 ج.م</span>
+                        </label>
+                        <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="صوص كراميل" data-price="10" onchange="updateModalPrice()">
+                                <span class="font-bold">صوص كراميل</span>
+                            </div>
+                            <span class="text-emerald-700 font-bold">+10 ج.م</span>
+                        </label>
+                        <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="حليب شوفان" data-price="18" onchange="updateModalPrice()">
+                                <span class="font-bold">حليب شوفان</span>
+                            </div>
+                            <span class="text-emerald-700 font-bold">+18 ج.م</span>
+                        </label>
+                        <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="كريمة مخفوقة" data-price="12" onchange="updateModalPrice()">
+                                <span class="font-bold">كريمة مخفوقة</span>
+                            </div>
+                            <span class="text-emerald-700 font-bold">+12 ج.م</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ملاحظات خاصة -->
+                <div>
+                    <label class="block text-sm font-extrabold text-emerald-950 mb-1.5">ملاحظات خاصة للبارستا:</label>
+                    <textarea id="modal-notes" rows="2" placeholder="مثال: بدون ثلج، درجة حرارة دافئة، تقديم سريع..." class="w-full border border-gray-200 focus:border-emerald-600 rounded-xl p-3 text-xs outline-none"></textarea>
+                </div>
+
+                <!-- الكمية والإضافة للسلة -->
+                <div class="flex items-center justify-between pt-3 border-t border-gray-100">
+                    <div class="flex items-center gap-3 bg-gray-100 px-3 py-1.5 rounded-xl">
+                        <button onclick="changeModalQty(-1)" class="w-7 h-7 rounded-lg bg-white text-emerald-900 font-black shadow-sm flex items-center justify-center">-</button>
+                        <span id="modal-qty" class="font-black text-base w-6 text-center">1</span>
+                        <button onclick="changeModalQty(1)" class="w-7 h-7 rounded-lg bg-emerald-700 text-white font-black shadow-sm flex items-center justify-center">+</button>
+                    </div>
+
+                    <button onclick="confirmAddToCart()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold px-6 py-3 rounded-2xl shadow-lg flex items-center gap-2 transition text-sm">
+                        <span>أضف للسلة</span>
+                        <span class="bg-emerald-900/50 px-2.5 py-0.5 rounded-lg" id="modal-final-price">0 ج.م</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. نافذة تسجيل دخول البارستا والأدمن -->
+    <div id="admin-login-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-emerald-100">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                        <i data-lucide="lock" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-emerald-950">دخول البارستا والإدارة</h3>
+                        <p class="text-xs text-gray-500">كافيه RAFAILO</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminLoginModal()" class="text-gray-400 hover:text-gray-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-5 text-xs text-emerald-900">
+                <p class="font-bold mb-1">بيانات الدخول السريع للاختبار:</p>
+                <p>اسم المستخدم: <strong class="font-mono bg-white px-1.5 py-0.5 rounded">admin</strong> | كلمة المرور: <strong class="font-mono bg-white px-1.5 py-0.5 rounded">1234</strong></p>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">اسم المستخدم</label>
+                    <input type="text" id="admin-username" value="admin" required class="w-full border border-gray-300 focus:border-emerald-600 rounded-xl px-4 py-3 text-sm outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">كلمة المرور</label>
+                    <input type="password" id="admin-password" value="1234" required class="w-full border border-gray-300 focus:border-emerald-600 rounded-xl px-4 py-3 text-sm outline-none">
+                </div>
+                <button type="submit" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold py-3.5 rounded-2xl shadow-lg transition">
+                    دخول للوحة التحكم
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. نافذة متابعة حالة الطلب للزبون + إرسال واتساب -->
+    <div id="order-tracker-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 text-center">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="check-circle" class="w-10 h-10"></i>
+            </div>
+            <h3 class="text-2xl font-black text-emerald-950 mb-1">تم إرسال طلبك بنجاح!</h3>
+            <p class="text-xs text-gray-500 mb-4">طلبك الآن على شاشة البارستا في RAFAILO</p>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-5">
+                <p class="text-xs text-emerald-800 font-bold">رقم الأوردر الخاص بك</p>
+                <p id="tracker-order-number" class="text-3xl font-black text-emerald-950 tracking-wider my-1">#---</p>
+                <p id="tracker-table-info" class="text-xs font-bold text-emerald-700"></p>
+            </div>
+
+            <!-- شريط مراحل حالة الطلب الحية -->
+            <div class="mb-6 text-right">
+                <p class="text-xs font-extrabold text-gray-700 mb-3">حالة الطلب مباشرة:</p>
+                <div class="space-y-2.5" id="tracker-steps-container">
+                    <!-- يتم تحديثها لحظياً من قاعدة البيانات -->
+                </div>
+            </div>
+
+            <!-- زر إرسال إشعار واتساب للبارستا -->
+            <a id="whatsapp-notify-link" href="#" target="_blank" class="w-full py-3.5 px-4 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm mb-3 transition">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                <span>إرسال تفاصيل الطلب واتساب للبارستا</span>
+            </a>
+
+            <button onclick="closeOrderTrackerModal()" class="w-full py-2.5 text-xs font-bold text-gray-500 hover:text-gray-800">
+                العودة للمنيو
+            </button>
+        </div>
+    </div>
+
+    <!-- 4. نافذة إضافة / تعديل منتج للمدير -->
+    <div id="product-form-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="prod-form-title" class="text-lg font-black text-emerald-950">إضافة منتج جديد</h3>
+                <button onclick="closeProductFormModal()" class="text-gray-400 hover:text-gray-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveProductForm(event)" class="space-y-4">
+                <input type="hidden" id="edit-prod-id">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">اسم المنتج</label>
+                    <input type="text" id="prod-form-name" required placeholder="مثال: سبانش لاتيه مثلج" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">القسم</label>
+                        <select id="prod-form-category" required class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-600 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">السعر (ج.م)</label>
+                        <input type="number" id="prod-form-price" required min="1" placeholder="65" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">رابط الصورة أو اختر صورة من جهازك</label>
+                    <input type="text" id="prod-form-image" placeholder="https://..." class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs outline-none focus:border-emerald-600 mb-2">
+                    <input type="file" id="prod-form-file" accept="image/*" onchange="handleImageUpload(event)" class="text-xs text-gray-500 file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="prod-form-available" checked class="w-4 h-4 accent-emerald-600">
+                    <label for="prod-form-available" class="text-xs font-bold text-gray-700">المنتج متاح للطلب حالياً</label>
+                </div>
+                <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-3 rounded-xl shadow transition text-sm">
+                    حفظ المنتج
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. سلة الموبايل المنبثقة -->
+    <div id="mobile-cart-drawer" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden lg:hidden justify-end">
+        <div class="bg-white w-full max-w-md h-full flex flex-col p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
+                <h3 class="font-extrabold text-lg text-emerald-950">سلة طلباتك</h3>
+                <button onclick="toggleMobileCart()" class="p-2 rounded-xl bg-gray-100 text-gray-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="mobile-cart-items-container" class="flex-1 overflow-y-auto space-y-3 mb-4"></div>
+            <div class="bg-emerald-50 p-4 rounded-2xl space-y-3 mb-4">
+                <input type="text" id="mobile-customer-name" placeholder="اسمك الكريم *" class="w-full bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm outline-none">
+                <input type="text" id="mobile-table-number" placeholder="رقم الترابيزة *" class="w-full bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm outline-none">
+            </div>
+            <div class="flex items-center justify-between mb-4">
+                <span class="font-bold text-gray-600">الإجمالي:</span>
+                <span id="mobile-cart-total-price" class="text-xl font-black text-emerald-800">0 ج.م</span>
+            </div>
+            <button onclick="submitOrder(true)" class="w-full py-3.5 bg-emerald-700 text-white font-extrabold rounded-2xl shadow-lg">
+                تأكيد الطلب الآن
+            </button>
+        </div>
+    </div>
+
+    <!-- التذييل (Footer) -->
+    <footer class="bg-emerald-950 text-emerald-200/80 py-6 px-4 text-center text-xs border-t border-emerald-900 mt-auto">
+        <p class="font-bold text-white text-sm mb-1">رافايلو | RAFAILO - نظام الطلبات الذكي</p>
+        <p>جميع الحقوق محفوظة © 2026 | للطلبات والاستفسارات واتساب: <span dir="ltr" class="text-emerald-400 font-bold">01097247712</span></p>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- منطق التطبيق وقاعدة البيانات الفورية (Firebase Firestore + Realtime)   -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // تهيئة إعدادات Firebase من البيئة
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rafailo-cafe-app';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let isFirebaseReady = false;
+
+        // رقم واتساب البارستا المحدد
+        const BARISTA_WHATSAPP = "201097247712";
+
+        // مفاتيح التخزين والمزامنة الفورية المحلية (لضمان التحديث الفوري بدون تحديث الصفحة)
+        const STORAGE_KEYS = {
+            PRODUCTS: 'rafailo_products_v2',
+            CATEGORIES: 'rafailo_categories_v2',
+            ORDERS: 'rafailo_orders_v2'
+        };
+        const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('rafailo_realtime_channel') : null;
+
+        // الأقسام الثمانية الدقيقة للمنيو الحقيقي من الصور المرفقة
+        const DEFAULT_CATEGORIES = [
+            "الكل",
+            "قهوة",
+            "مشروبات ساخنة",
+            "عصائر ومشروبات",
+            "مشروبات غازية",
+            "سموزي",
+            "ميلك شيك",
+            "تسالي",
+            "شيشة"
+        ];
+
+        // القائمة الكاملة للمنتجات بالأسعار الدقيقة من الصورتين المرفقتين
+        const DEFAULT_MENU_ITEMS = [
+            // 1. قسم قهوة
+            { id: "cof_1", name: "قهوة تركي", category: "قهوة", price: 35, available: true, image: "https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_2", name: "قهوة تركي دبل", category: "قهوة", price: 60, available: true, image: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_3", name: "قهوة بندق", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_4", name: "قهوة كراميل", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1485808191679-5f86510681a2?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_5", name: "قهوة شوكيلت", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_6", name: "قهوة حليب", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1577968897966-3d4325b36b61?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_7", name: "سبريسو سنجل", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_8", name: "سبريسو دبل", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_9", name: "أمريكان كوفي", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=600&q=80" },
+            { id: "cof_10", name: "أمريكان كوفي حليب", category: "قهوة", price: 50, available: true, image: "https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=600&q=80" },
+
+            // 2. قسم مشروبات ساخنة
+            { id: "hot_1", name: "شاي", category: "مشروبات ساخنة", price: 20, available: true, image: "https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_2", name: "شاي حليب", category: "مشروبات ساخنة", price: 50, available: true, image: "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_3", name: "شاي ليمون", category: "مشروبات ساخنة", price: 20, available: true, image: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_4", name: "أعشاب", category: "مشروبات ساخنة", price: 20, available: true, image: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_5", name: "حليب", category: "مشروبات ساخنة", price: 35, available: true, image: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_6", name: "قرفة", category: "مشروبات ساخنة", price: 35, available: true, image: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_7", name: "قرفة حليب", category: "مشروبات ساخنة", price: 45, available: true, image: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_8", name: "قرفة تفاح", category: "مشروبات ساخنة", price: 30, available: true, image: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_9", name: "زنجبيل", category: "مشروبات ساخنة", price: 30, available: true, image: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_10", name: "سحلب", category: "مشروبات ساخنة", price: 55, available: true, image: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_11", name: "سحلب مكسرات", category: "مشروبات ساخنة", price: 60, available: true, image: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_12", name: "سحلب فواكة", category: "مشروبات ساخنة", price: 70, available: true, image: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_13", name: "ليمون سخن", category: "مشروبات ساخنة", price: 30, available: true, image: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_14", name: "كوفي ميكس", category: "مشروبات ساخنة", price: 40, available: true, image: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_15", name: "نسكافيه بلاك", category: "مشروبات ساخنة", price: 35, available: true, image: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_16", name: "نسكافيه حليب", category: "مشروبات ساخنة", price: 40, available: true, image: "https://images.unsplash.com/photo-1577968897966-3d4325b36b61?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_17", name: "نسكافيه ميكس", category: "مشروبات ساخنة", price: 35, available: true, image: "https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_18", name: "ميكاتو سنجل", category: "مشروبات ساخنة", price: 50, available: true, image: "https://images.unsplash.com/photo-1485808191679-5f86510681a2?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_19", name: "ميكاتو دبل", category: "مشروبات ساخنة", price: 60, available: true, image: "https://images.unsplash.com/photo-1485808191679-5f86510681a2?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_20", name: "هوت شوكليت", category: "مشروبات ساخنة", price: 50, available: true, image: "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_21", name: "لاتيه", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_22", name: "كراميل لاتيه", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1485808191679-5f86510681a2?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_23", name: "فانيليا كراميل لاتيه", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_24", name: "سبانش لاتيه", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1577968897966-3d4325b36b61?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_25", name: "كابتشينو", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=600&q=80" },
+            { id: "hot_26", name: "موكا", category: "مشروبات ساخنة", price: 65, available: true, image: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=600&q=80" },
+
+            // 3. قسم عصائر ومشروبات (عصائر، موهيتو، زبادي، آيس وفرابتشينو)
+            { id: "jui_1", name: "برتقال", category: "عصائر ومشروبات", price: 60, available: true, image: "https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_2", name: "ليمون", category: "عصائر ومشروبات", price: 50, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_3", name: "ليمون نعناع", category: "عصائر ومشروبات", price: 55, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_4", name: "عنب", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_5", name: "كيوي", category: "عصائر ومشروبات", price: 90, available: true, image: "https://images.unsplash.com/photo-1622597496122-6882ac13d427?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_6", name: "مانجو", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_7", name: "فراولة", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_8", name: "جوافة", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1622597496122-6882ac13d427?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_9", name: "عناب", category: "عصائر ومشروبات", price: 45, available: true, image: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_10", name: "جوافة حليب", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_11", name: "فراولة حليب", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_12", name: "موز حليب", category: "عصائر ومشروبات", price: 65, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_13", name: "خوخ", category: "عصائر ومشروبات", price: 85, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_14", name: "موخيتو", category: "عصائر ومشروبات", price: 75, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_15", name: "زبادي", category: "عصائر ومشروبات", price: 50, available: true, image: "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_16", name: "زبادي عسل", category: "عصائر ومشروبات", price: 55, available: true, image: "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_17", name: "زبادي مانجة", category: "عصائر ومشروبات", price: 80, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_18", name: "زبادي فراولة", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_19", name: "زبادي رمان", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_20", name: "زبادي كوكتيل", category: "عصائر ومشروبات", price: 80, available: true, image: "https://images.unsplash.com/photo-1622597496122-6882ac13d427?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_21", name: "بلح حليب", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_22", name: "آيس لاتيه", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_23", name: "آيس موكا", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_24", name: "آيس فرابتشينو", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_25", name: "فرابتشينو", category: "عصائر ومشروبات", price: 85, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_26", name: "فرابتشينو كراميل", category: "عصائر ومشروبات", price: 80, available: true, image: "https://images.unsplash.com/photo-1586195831800-24f14c992cea?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_27", name: "فرابتشينو شوكولاتة", category: "عصائر ومشروبات", price: 85, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_28", name: "آيس كوفي", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_29", name: "آيس كابتشينو", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_30", name: "لوتس لاتيه", category: "عصائر ومشروبات", price: 85, available: true, image: "https://images.unsplash.com/photo-1592663527359-cf6642f54cff?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_31", name: "آيس أوريو لاتيه", category: "عصائر ومشروبات", price: 80, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_32", name: "آيس سبانش لاتيه", category: "عصائر ومشروبات", price: 85, available: true, image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80" },
+            { id: "jui_33", name: "بلوبيري", category: "عصائر ومشروبات", price: 70, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+
+            // 4. قسم مشروبات غازية
+            { id: "sod_1", name: "مياه (ص)", category: "مشروبات غازية", price: 10, available: true, image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=600&q=80" },
+            { id: "sod_2", name: "بيبسي سفن / ميرندا", category: "مشروبات غازية", price: 35, available: true, image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=600&q=80" },
+            { id: "sod_3", name: "فيروز / بريل", category: "مشروبات غازية", price: 35, available: true, image: "https://images.unsplash.com/photo-1581006852262-e4307cf6283a?auto=format&fit=crop&w=600&q=80" },
+            { id: "sod_4", name: "ريد بول", category: "مشروبات غازية", price: 80, available: true, image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=600&q=80" },
+            { id: "sod_5", name: "شويبس", category: "مشروبات غازية", price: 35, available: true, image: "https://images.unsplash.com/photo-1581006852262-e4307cf6283a?auto=format&fit=crop&w=600&q=80" },
+            { id: "sod_6", name: "إضافة كوب ثلج", category: "مشروبات غازية", price: 10, available: true, image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=600&q=80" },
+
+            // 5. قسم سموزي
+            { id: "smo_1", name: "سموزي موز", category: "سموزي", price: 75, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_2", name: "سموزي فراولة", category: "سموزي", price: 75, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_3", name: "سموزي كيوي", category: "سموزي", price: 65, available: true, image: "https://images.unsplash.com/photo-1622597496122-6882ac13d427?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_4", name: "سموزي خوخ", category: "سموزي", price: 65, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_5", name: "سموزي ميكس بيري", category: "سموزي", price: 65, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_6", name: "ليمون نعناع", category: "سموزي", price: 65, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_7", name: "ليمون مثلج", category: "سموزي", price: 60, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_8", name: "بطيخ", category: "سموزي", price: 70, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "smo_9", name: "بلوبيري", category: "سموزي", price: 70, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+
+            // 6. قسم ميلك شيك
+            { id: "shk_1", name: "ميلك شيك فانيليا", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_2", name: "ميلك شيك شيكولاتة", category: "ميلك شيك", price: 90, available: true, image: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_3", name: "ميلك شيك فواكة", category: "ميلك شيك", price: 65, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_4", name: "ميلك شيك بلوبيري", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_5", name: "ميلك شيك كراميل", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1586195831800-24f14c992cea?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_6", name: "ميلك شيك أوريو", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_7", name: "ميلك شيك مانجو", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_8", name: "ميلك شيك فراولة", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_9", name: "ميلك شيك خوخ", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_10", name: "ميلك شيك كنتالوب", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_11", name: "ميلك شيك ليمون", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_12", name: "ميلك شيك تفاح", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_13", name: "ميلك شيك كارميل", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1586195831800-24f14c992cea?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_14", name: "ميلك شيك مكسرات", category: "ميلك شيك", price: 90, available: true, image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_15", name: "ميلك شيك نوتيلا", category: "ميلك شيك", price: 100, available: true, image: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_16", name: "ميلك شيك رمان", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_17", name: "ميلك شيك بطيخ", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_18", name: "ميلك شيك بلج", category: "ميلك شيك", price: 75, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+            { id: "shk_19", name: "ميلك شيك موز", category: "ميلك شيك", price: 70, available: true, image: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80" },
+
+            // 7. قسم تسالي (وافل)
+            { id: "waf_1", name: "وافل", category: "تسالي", price: 45, available: true, image: "https://images.unsplash.com/photo-1562376552-0d160a2f238d?auto=format&fit=crop&w=600&q=80" },
+            { id: "waf_2", name: "قطعتين", category: "تسالي", price: 90, available: true, image: "https://images.unsplash.com/photo-1562376552-0d160a2f238d?auto=format&fit=crop&w=600&q=80" },
+            { id: "waf_3", name: "مربع كامل", category: "تسالي", price: 160, available: true, image: "https://images.unsplash.com/photo-1562376552-0d160a2f238d?auto=format&fit=crop&w=600&q=80" },
+
+            // 8. قسم شيشة
+            { id: "shs_1", name: "معسل قص", category: "شيشة", price: 20, available: true, image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80" },
+            { id: "shs_2", name: "فواكه عادي", category: "شيشة", price: 60, available: true, image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80" },
+            { id: "shs_3", name: "فواكه فاخر", category: "شيشة", price: 70, available: true, image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80" },
+            { id: "shs_4", name: "كوكتيل دندش", category: "شيشة", price: 65, available: true, image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80" },
+            { id: "shs_5", name: "كوكتيل فاخر", category: "شيشة", price: 85, available: true, image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80" }
+        ];
+
+        // تحميل البيانات المحفوظة محلياً إن وجدت
+        function loadLocalPersistence() {
+            try {
+                const savedProds = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+                const savedCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+                const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
+
+                if (savedProds) {
+                    const parsedProds = JSON.parse(savedProds);
+                    if (Array.isArray(parsedProds) && parsedProds.length > 0) {
+                        state.products = parsedProds;
+                    }
+                } else {
+                    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(DEFAULT_MENU_ITEMS));
+                }
+
+                if (savedCats) {
+                    const parsedCats = JSON.parse(savedCats);
+                    if (Array.isArray(parsedCats) && parsedCats.length > 0) {
+                        state.categories = parsedCats;
+                    }
+                } else {
+                    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(DEFAULT_CATEGORIES));
+                }
+
+                if (savedOrders) {
+                    const parsedOrders = JSON.parse(savedOrders);
+                    if (Array.isArray(parsedOrders)) {
+                        state.orders = parsedOrders;
+                        parsedOrders.forEach(o => state.knownOrderIds.add(o.id));
+                    }
+                }
+            } catch (e) {
+                console.warn("تعذر قراءة التخزين المحلي:", e);
+            }
+        }
+
+        function saveOrdersLocally(ordersList) {
+            try {
+                localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(ordersList));
+                if (syncChannel) {
+                    syncChannel.postMessage({ type: 'ORDERS_UPDATED', orders: ordersList });
+                }
+            } catch (e) {
+                console.warn("تعذر حفظ الأوردرات محلياً:", e);
+            }
+        }
+
+        function saveCatalogLocally() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(state.products));
+                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories));
+                if (syncChannel) {
+                    syncChannel.postMessage({
+                        type: 'CATALOG_UPDATED',
+                        products: state.products,
+                        categories: state.categories
+                    });
+                }
+            } catch (e) {
+                console.warn("تعذر حفظ المنيو محلياً:", e);
+            }
+        }
+
+        // الاستماع الفوري عبر BroadcastChannel و window storage لأي أوردر جديد أو تحديث حالة
+        function setupInstantLocalSync() {
+            const handleIncomingOrders = (incomingOrders) => {
+                if (!Array.isArray(incomingOrders)) return;
+                incomingOrders.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+                incomingOrders.forEach(order => {
+                    if (!state.knownOrderIds.has(order.id) && order.status === 'طلب جديد') {
+                        playNotificationSound();
+                        showToast(`🔔 أوردر جديد #${order.orderNumber} من ترابيزة ${order.tableNumber}!`, 'success');
+                    }
+                });
+
+                incomingOrders.forEach(o => state.knownOrderIds.add(o.id));
+                state.orders = incomingOrders;
+                renderBaristaOrders();
+                updateManagerStats();
+                updateActiveOrderTracker();
+            };
+
+            if (syncChannel) {
+                syncChannel.onmessage = (event) => {
+                    if (!event.data) return;
+                    if (event.data.type === 'ORDERS_UPDATED') {
+                        handleIncomingOrders(event.data.orders);
+                    } else if (event.data.type === 'CATALOG_UPDATED') {
+                        state.products = event.data.products || state.products;
+                        state.categories = event.data.categories || state.categories;
+                        renderCategoriesBar();
+                        renderCustomerMenu();
+                        renderAdminProducts();
+                        renderAdminCategories();
+                        updateManagerStats();
+                    }
+                };
+            }
+
+            window.addEventListener('storage', (e) => {
+                if (e.key === STORAGE_KEYS.ORDERS && e.newValue) {
+                    try {
+                        handleIncomingOrders(JSON.parse(e.newValue));
+                    } catch (_) {}
+                } else if (e.key === STORAGE_KEYS.PRODUCTS && e.newValue) {
+                    try {
+                        state.products = JSON.parse(e.newValue);
+                        renderCustomerMenu();
+                        renderAdminProducts();
+                        updateManagerStats();
+                    } catch (_) {}
+                }
+            });
+        }
+
+        // حالة التطبيق في الذاكرة
+        let state = {
+            categories: [...DEFAULT_CATEGORIES],
+            products: [...DEFAULT_MENU_ITEMS],
+            orders: [],
+            cart: [],
+            selectedCategory: "الكل",
+            searchQuery: "",
+            currentCustomizingProduct: null,
+            modalQty: 1,
+            isAdminLoggedIn: false,
+            activeAdminTab: "barista",
+            orderStatusFilter: "all",
+            soundEnabled: true,
+            knownOrderIds: new Set(),
+            initialOrdersLoaded: false,
+            activeTrackedOrderId: null
+        };
+
+        // =====================================================================
+        // نظام الصوت للتنبيه الفوري للبارستا (Web Audio API)
+        // =====================================================================
+        function playNotificationSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                
+                // نغمة مزدوجة احترافية (Ding-Dong)
+                const playTone = (freq, startTime, duration) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    gain.gain.setValueAtTime(0.3, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + duration);
+                };
+
+                playTone(880, ctx.currentTime, 0.25); // A5
+                playTone(1174.66, ctx.currentTime + 0.22, 0.45); // D6
+            } catch (e) {
+                console.warn("تعذر تشغيل الصوت تلقائياً:", e);
+            }
+        }
+
+        // =====================================================================
+        // الاتصال بـ Firebase والمزامنة الفورية (Real-time)
+        // =====================================================================
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                console.warn("Firebase config غير متوفر، سيتم العمل بالوضع المحلي التفاعلي.");
+                renderAll();
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                isFirebaseReady = true;
+
+                setupRealtimeListeners();
+            } catch (error) {
+                console.error("خطأ في تهيئة قاعدة البيانات:", error);
+                renderAll();
+            }
+        }
+
+        function setupRealtimeListeners() {
+            if (!isFirebaseReady || !currentUser) return;
+
+            // 1. الاستماع الفوري للمنتجات
+            const productsRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+            onSnapshot(productsRef, async (snapshot) => {
+                if (snapshot.empty) {
+                    // تهيئة المنتجات الافتراضية في قاعدة البيانات لأول مرة
+                    for (const item of DEFAULT_MENU_ITEMS) {
+                        await setDoc(doc(productsRef, item.id), item);
+                    }
+                } else {
+                    state.products = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    // استخراج الأقسام الفريدة مع الحفاظ على الترتيب
+                    const dynamicCats = new Set(DEFAULT_CATEGORIES);
+                    state.products.forEach(p => { if (p.category) dynamicCats.add(p.category); });
+                    state.categories = Array.from(dynamicCats);
+                    renderCustomerMenu();
+                    renderAdminProducts();
+                    renderAdminCategories();
+                    updateManagerStats();
+                }
+            }, (err) => console.error("خطأ في جلب المنتجات:", err));
+
+            // 2. الاستماع الفوري للأوردرات (الربط اللحظي بين الزبون والبارستا)
+            const ordersRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+            onSnapshot(ordersRef, (snapshot) => {
+                const fetchedOrders = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                // ترتيب الأوردرات من الأحدث للأقدم
+                fetchedOrders.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+                // التحقق من وجود أوردر جديد لتشغيل الصوت والإشعار للبارستا
+                if (state.initialOrdersLoaded) {
+                    fetchedOrders.forEach(order => {
+                        if (!state.knownOrderIds.has(order.id) && order.status === 'طلب جديد') {
+                            playNotificationSound();
+                            showToast(`🔔 أوردر جديد #${order.orderNumber} من ترابيزة ${order.tableNumber}!`, 'success');
+                        }
+                    });
+                }
+
+                fetchedOrders.forEach(o => state.knownOrderIds.add(o.id));
+                state.initialOrdersLoaded = true;
+                state.orders = fetchedOrders;
+
+                renderBaristaOrders();
+                updateManagerStats();
+                updateActiveOrderTracker();
+            }, (err) => console.error("خطأ في جلب الطلبات:", err));
+        }
+
+        // =====================================================================
+        // فحص رابط الترابيزة عند مسح الباركود (?table=X)
+        // =====================================================================
+        function checkScannedTableParam() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tableParam = urlParams.get('table');
+            if (tableParam) {
+                const tableInput = document.getElementById('table-number');
+                const mobileTableInput = document.getElementById('mobile-table-number');
+                const banner = document.getElementById('scanned-table-banner');
+                const label = document.getElementById('scanned-table-label');
+
+                if (tableInput) tableInput.value = tableParam;
+                if (mobileTableInput) mobileTableInput.value = tableParam;
+                if (banner && label) {
+                    label.textContent = `ترابيزة رقم ${tableParam}`;
+                    banner.classList.remove('hidden');
+                }
+            }
+        }
+
+        // =====================================================================
+        // دوال واجهة الزبون (المنيو، البحث، التخصيص، السلة)
+        // =====================================================================
+        function renderCategoriesBar() {
+            const bar = document.getElementById('categories-bar');
+            if (!bar) return;
+            bar.innerHTML = state.categories.map(cat => {
+                const isActive = state.selectedCategory === cat;
+                return `
+                    <button onclick="selectCategory('${cat}')" class="whitespace-nowrap px-5 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm transition shadow-sm ${
+                        isActive 
+                        ? 'bg-emerald-800 text-white shadow-emerald-800/20' 
+                        : 'bg-white text-gray-700 hover:bg-emerald-50 border border-emerald-100'
+                    }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectCategory = (cat) => {
+            state.selectedCategory = cat;
+            renderCategoriesBar();
+            renderCustomerMenu();
+        };
+
+        window.filterMenu = () => {
+            state.searchQuery = document.getElementById('menu-search').value.trim().toLowerCase();
+            renderCustomerMenu();
+        };
+
+        function renderCustomerMenu() {
+            const grid = document.getElementById('menu-grid');
+            if (!grid) return;
+            const filtered = state.products.filter(p => {
+                const matchCat = state.selectedCategory === "الكل" || p.category === state.selectedCategory;
+                const matchSearch = !state.searchQuery || p.name.toLowerCase().includes(state.searchQuery) || p.category.toLowerCase().includes(state.searchQuery);
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-emerald-100">
+                        <i data-lucide="search-x" class="w-12 h-12 text-emerald-300 mx-auto mb-3"></i>
+                        <h4 class="font-bold text-gray-700 text-lg">لا توجد منتجات مطابقة لبحثك</h4>
+                        <p class="text-xs text-gray-500 mt-1">جرب البحث بكلمة أخرى أو اختر قسماً مختلفاً</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => `
+                <div class="bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl border border-emerald-100/80 transition duration-300 flex flex-col justify-between group ${!p.available ? 'opacity-65 grayscale' : ''}">
+                    <div>
+                        <div class="relative h-44 bg-emerald-950 overflow-hidden">
+                            <img src="${p.image}" alt="${p.name}" onerror="this.src='https://placehold.co/600x400/064e3b/ffffff?text=RAFAILO'" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <span class="absolute top-3 right-3 bg-emerald-950/85 backdrop-blur-md text-emerald-200 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-700/50">
+                                ${p.category}
+                            </span>
+                            ${!p.available ? `
+                                <div class="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                    <span class="bg-red-600 text-white font-black text-xs px-4 py-1.5 rounded-full">غير متاح حالياً</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-extrabold text-gray-900 text-base sm:text-lg mb-1">${p.name}</h3>
+                            <p class="text-xs text-gray-500 font-tajawal">يُحضّر طازجاً بأجود المكونات في RAFAILO</p>
+                        </div>
+                    </div>
+
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t border-gray-50">
+                        <div>
+                            <span class="text-xs text-gray-400 block">السعر</span>
+                            <span class="text-lg font-black text-emerald-800">${p.price} ج.م</span>
+                        </div>
+                        <button onclick="openCustomizeModal('${p.id}')" ${!p.available ? 'disabled' : ''} class="bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-300 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-emerald-700/20 transition">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>اختيار وإضافة</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // نافذة تخصيص المنتج (تدعم إضافات الوافل، المشروبات، الحجم، والسكر)
+        window.openCustomizeModal = (productId) => {
+            const product = state.products.find(p => p.id === productId);
+            if (!product || !product.available) return;
+
+            state.currentCustomizingProduct = product;
+            state.modalQty = 1;
+
+            document.getElementById('modal-prod-img').src = product.image;
+            document.getElementById('modal-prod-cat').textContent = product.category;
+            document.getElementById('modal-prod-name').textContent = product.name;
+            document.getElementById('modal-qty').textContent = '1';
+            document.getElementById('modal-notes').value = '';
+
+            // إظهار الحجم والسكر فقط للمشروبات والقهوة
+            const noSizeSugarCategories = ['تسالي', 'شيشة', 'مشروبات غازية'];
+            const hideSizeSugar = noSizeSugarCategories.includes(product.category);
+            document.getElementById('size-selection-group').style.display = hideSizeSugar ? 'none' : 'block';
+            document.getElementById('sugar-selection-group').style.display = hideSizeSugar ? 'none' : 'block';
+
+            // بناء خيارات الإضافات حسب القسم (أنواع الوافل في قسم تسالي أو إضافات المشروبات)
+            const addonsContainer = document.getElementById('addons-options-container');
+            const addonsLabel = document.getElementById('addons-group-label');
+
+            if (product.category === 'تسالي') {
+                addonsLabel.textContent = 'أنواع الوافل والإضافات:';
+                addonsContainer.innerHTML = `
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="لوتس" data-price="15" onchange="updateModalPrice()">
+                            <span class="font-bold">لوتس</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+15 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="نوتيلا" data-price="15" onchange="updateModalPrice()">
+                            <span class="font-bold">نوتيلا</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+15 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="بيستاشيو" data-price="25" onchange="updateModalPrice()">
+                            <span class="font-bold">بيستاشيو</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+25 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="وايت صوص" data-price="10" onchange="updateModalPrice()">
+                            <span class="font-bold">وايت صوص</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+10 ج.م</span>
+                    </label>
+                    <label class="col-span-2 flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="دارك شوكليت" data-price="12" onchange="updateModalPrice()">
+                            <span class="font-bold">دارك شوكليت</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+12 ج.م</span>
+                    </label>
+                `;
+            } else {
+                addonsLabel.textContent = 'إضافات مميزة (اختياري):';
+                addonsContainer.innerHTML = `
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="شوت إسبريسو إضافي" data-price="15" onchange="updateModalPrice()">
+                            <span class="font-bold">شوت إسبريسو</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+15 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="صوص كراميل" data-price="10" onchange="updateModalPrice()">
+                            <span class="font-bold">صوص كراميل</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+10 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="حليب إضافي" data-price="15" onchange="updateModalPrice()">
+                            <span class="font-bold">حليب إضافي</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+15 ج.م</span>
+                    </label>
+                    <label class="flex items-center justify-between border border-gray-200 p-2.5 rounded-xl cursor-pointer hover:bg-emerald-50/50">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" class="addon-checkbox accent-emerald-600 w-4 h-4" value="كريمة مخفوقة" data-price="12" onchange="updateModalPrice()">
+                            <span class="font-bold">كريمة مخفوقة</span>
+                        </div>
+                        <span class="text-emerald-700 font-bold">+12 ج.م</span>
+                    </label>
+                `;
+            }
+
+            // إعادة تعيين الاختيارات
+            document.querySelectorAll('input[name="drink-size"]')[0].checked = true;
+            document.querySelectorAll('input[name="sugar-level"]')[2].checked = true;
+            document.querySelectorAll('.addon-checkbox').forEach(cb => cb.checked = false);
+
+            updateModalPrice();
+            const modal = document.getElementById('product-customize-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeCustomizeModal = () => {
+            const modal = document.getElementById('product-customize-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.changeModalQty = (delta) => {
+            state.modalQty = Math.max(1, state.modalQty + delta);
+            document.getElementById('modal-qty').textContent = state.modalQty;
+            updateModalPrice();
+        };
+
+        window.updateModalPrice = () => {
+            const p = state.currentCustomizingProduct;
+            if (!p) return;
+
+            let unitPrice = Number(p.price);
+            if (p.category !== 'الحلويات') {
+                const selectedSize = document.querySelector('input[name="drink-size"]:checked');
+                if (selectedSize) unitPrice += Number(selectedSize.dataset.extra || 0);
+            }
+
+            document.querySelectorAll('.addon-checkbox:checked').forEach(cb => {
+                unitPrice += Number(cb.dataset.price || 0);
+            });
+
+            const total = unitPrice * state.modalQty;
+            document.getElementById('modal-final-price').textContent = `${total} ج.م`;
+        };
+
+        window.confirmAddToCart = () => {
+            const p = state.currentCustomizingProduct;
+            if (!p) return;
+
+            const noSizeSugarCategories = ['تسالي', 'شيشة', 'مشروبات غازية'];
+            const hideSizeSugar = noSizeSugarCategories.includes(p.category);
+            const size = hideSizeSugar ? 'قياسي' : (document.querySelector('input[name="drink-size"]:checked')?.value || 'صغير');
+            const sizeExtra = hideSizeSugar ? 0 : Number(document.querySelector('input[name="drink-size"]:checked')?.dataset.extra || 0);
+            const sugar = hideSizeSugar ? 'قياسي' : (document.querySelector('input[name="sugar-level"]:checked')?.value || 'مظبوط');
+            
+            const addons = [];
+            let addonsPrice = 0;
+            document.querySelectorAll('.addon-checkbox:checked').forEach(cb => {
+                addons.push(cb.value);
+                addonsPrice += Number(cb.dataset.price || 0);
+            });
+
+            const notes = document.getElementById('modal-notes').value.trim();
+            const unitPrice = Number(p.price) + sizeExtra + addonsPrice;
+            const fallbackImage = 'https://placehold.co/120x120/064e3b/ffffff?text=RAFAILO';
+
+            state.cart.push({
+                cartId: 'c_' + Date.now() + Math.random().toString(36).substr(2, 4),
+                productId: p.id,
+                name: p.name,
+                image: p.image || fallbackImage,
+                category: p.category,
+                size,
+                sugar,
+                addons,
+                notes,
+                qty: state.modalQty,
+                unitPrice
+            });
+
+            closeCustomizeModal();
+            renderCart();
+            showToast(`تمت إضافة "${p.name}" إلى سلتك`, 'success');
+        };
+
+        function renderCart() {
+            const desktopContainer = document.getElementById('cart-items-container');
+            const mobileContainer = document.getElementById('mobile-cart-items-container');
+            const badge = document.getElementById('cart-badge');
+
+            const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0);
+            const totalPrice = state.cart.reduce((sum, item) => sum + (item.unitPrice * item.qty), 0);
+
+            badge.textContent = totalQty;
+            document.getElementById('cart-total-price').textContent = `${totalPrice} ج.م`;
+            document.getElementById('mobile-cart-total-price').textContent = `${totalPrice} ج.م`;
+
+            const emptyHtml = `
+                <div class="text-center py-8 text-gray-400">
+                    <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+                    <p class="text-xs font-bold">سلتك فارغة حالياً.. اختر مشروبك المفضل!</p>
+                </div>
+            `;
+
+            const fallbackImage = 'https://placehold.co/120x120/064e3b/ffffff?text=RAFAILO';
+
+            const itemsHtml = state.cart.length === 0 ? emptyHtml : state.cart.map(item => `
+                <div class="bg-gray-50 border border-gray-200/80 rounded-2xl p-3 flex flex-col gap-2">
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-start gap-2.5">
+                            <img src="${item.image || fallbackImage}" alt="${item.name}" onerror="this.src='${fallbackImage}'" class="w-12 h-12 rounded-xl object-cover border border-emerald-200 shrink-0 bg-emerald-950">
+                            <div>
+                                <h4 class="font-extrabold text-sm text-gray-900">${item.name}</h4>
+                                <p class="text-[11px] text-emerald-700 font-bold">
+                                    ${item.category !== 'الحلويات' ? `الحجم: ${item.size} | السكر: ${item.sugar}` : 'حلوى طازجة'}
+                                </p>
+                                ${item.addons.length ? `<p class="text-[11px] text-amber-700">+ ${item.addons.join('، ')}</p>` : ''}
+                                ${item.notes ? `<p class="text-[11px] text-gray-500 italic">"${item.notes}"</p>` : ''}
+                            </div>
+                        </div>
+                        <button onclick="removeCartItem('${item.cartId}')" class="text-red-400 hover:text-red-600 p-1">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between pt-1 border-t border-gray-200/60">
+                        <div class="flex items-center gap-2">
+                            <button onclick="updateCartItemQty('${item.cartId}', -1)" class="w-6 h-6 rounded-lg bg-white border border-gray-300 font-bold text-xs">-</button>
+                            <span class="font-extrabold text-xs w-4 text-center">${item.qty}</span>
+                            <button onclick="updateCartItemQty('${item.cartId}', 1)" class="w-6 h-6 rounded-lg bg-emerald-700 text-white font-bold text-xs">+</button>
+                        </div>
+                        <span class="font-black text-sm text-emerald-900">${item.unitPrice * item.qty} ج.م</span>
+                    </div>
+                </div>
+            `).join('');
+
+            desktopContainer.innerHTML = itemsHtml;
+            mobileContainer.innerHTML = itemsHtml;
+            lucide.createIcons();
+        }
+
+        window.updateCartItemQty = (cartId, delta) => {
+            const idx = state.cart.findIndex(i => i.cartId === cartId);
+            if (idx === -1) return;
+            state.cart[idx].qty += delta;
+            if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+            renderCart();
+        };
+
+        window.removeCartItem = (cartId) => {
+            state.cart = state.cart.filter(i => i.cartId !== cartId);
+            renderCart();
+        };
+
+        window.clearCart = () => {
+            state.cart = [];
+            renderCart();
+        };
+
+        window.toggleMobileCart = () => {
+            const drawer = document.getElementById('mobile-cart-drawer');
+            drawer.classList.toggle('hidden');
+            drawer.classList.toggle('flex');
+        };
+
+        // =====================================================================
+        // تأكيد وإرسال الطلب للقاعدة + توليد رابط واتساب البارستا
+        // =====================================================================
+        window.submitOrder = async (isMobile = false) => {
+            if (state.cart.length === 0) {
+                showToast('يرجى إضافة مشروب واحد على الأقل إلى السلة!', 'error');
+                return;
+            }
+
+            const customerName = document.getElementById(isMobile ? 'mobile-customer-name' : 'customer-name').value.trim();
+            const tableNumber = document.getElementById(isMobile ? 'mobile-table-number' : 'table-number').value.trim();
+
+            if (!customerName || !tableNumber) {
+                showToast('من فضلك أدخل اسمك ورقم الترابيزة لإتمام الطلب', 'error');
+                return;
+            }
+
+            const orderNumber = Math.floor(1000 + Math.random() * 9000);
+            const totalPrice = state.cart.reduce((sum, item) => sum + (item.unitPrice * item.qty), 0);
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+
+            const newOrder = {
+                orderNumber: String(orderNumber),
+                customerName,
+                tableNumber,
+                items: state.cart,
+                totalPrice,
+                status: 'طلب جديد',
+                timeString,
+                timestamp: Date.now()
+            };
+
+            // حفظ الطلب في قاعدة البيانات والمزامنة الفورية
+            try {
+                const localId = 'ord_' + Date.now();
+                newOrder.id = localId;
+                state.knownOrderIds.add(localId);
+                state.orders.unshift(newOrder);
+                state.activeTrackedOrderId = localId;
+                saveOrdersLocally(state.orders);
+
+                if (isFirebaseReady && currentUser) {
+                    const ordersRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+                    const docRef = await addDoc(ordersRef, newOrder);
+                    state.activeTrackedOrderId = docRef.id;
+                }
+
+                playNotificationSound();
+                renderBaristaOrders();
+                updateManagerStats();
+
+                // تجهيز رسالة الواتساب للبارستا (01097247712)
+                const waText = formatOrderForWhatsApp(newOrder);
+                const waUrl = `https://wa.me/${BARISTA_WHATSAPP}?text=${encodeURIComponent(waText)}`;
+                document.getElementById('whatsapp-notify-link').href = waUrl;
+
+                // عرض نافذة متابعة الطلب للزبون
+                document.getElementById('tracker-order-number').textContent = `#${orderNumber}`;
+                document.getElementById('tracker-table-info').textContent = `العميل: ${customerName} | ترابيزة رقم: ${tableNumber}`;
+                document.getElementById('nav-track-btn').classList.remove('hidden');
+                document.getElementById('nav-track-btn').classList.add('flex');
+
+                updateActiveOrderTracker();
+                openOrderTrackerModal();
+
+                if (isMobile) toggleMobileCart();
+                clearCart();
+                showToast('تم إرسال طلبك بنجاح إلى البارستا!', 'success');
+            } catch (err) {
+                console.error("فشل حفظ الطلب:", err);
+                showToast('حدث خطأ أثناء إرسال الطلب، حاول مرة أخرى.', 'error');
+            }
+        };
+
+        function formatOrderForWhatsApp(order) {
+            let msg = `☕ *أوردر جديد - كافيه RAFAILO*\n`;
+            msg += `━━━━━━━━━━━━━━━━━━\n`;
+            msg += `🔢 *رقم الطلب:* #${order.orderNumber}\n`;
+            msg += `👤 *الزبون:* ${order.customerName}\n`;
+            msg += `🪑 *الترابيزة:* ${order.tableNumber}\n`;
+            msg += `⏰ *الوقت:* ${order.timeString}\n`;
+            msg += `━━━━━━━━━━━━━━━━━━\n`;
+            msg += `📋 *الطلبات:*\n`;
+            order.items.forEach((item, i) => {
+                msg += `${i + 1}. *${item.name}* (×${item.qty})\n`;
+                if (item.category !== 'الحلويات') msg += `   - الحجم: ${item.size} | السكر: ${item.sugar}\n`;
+                if (item.addons && item.addons.length) msg += `   - إضافات: ${item.addons.join('، ')}\n`;
+                if (item.notes) msg += `   - ملاحظة: ${item.notes}\n`;
+            });
+            msg += `━━━━━━━━━━━━━━━━━━\n`;
+            msg += `💰 *الإجمالي:* ${order.totalPrice} ج.م`;
+            return msg;
+        }
+
+        window.openOrderTrackerModal = () => {
+            const modal = document.getElementById('order-tracker-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeOrderTrackerModal = () => {
+            const modal = document.getElementById('order-tracker-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function updateActiveOrderTracker() {
+            if (!state.activeTrackedOrderId) return;
+            const order = state.orders.find(o => o.id === state.activeTrackedOrderId);
+            if (!order) return;
+
+            const statuses = ['طلب جديد', 'جاري التحضير', 'جاهز للاستلام', 'تم التسليم'];
+            const currentIdx = statuses.indexOf(order.status);
+
+            const container = document.getElementById('tracker-steps-container');
+            const fallbackImage = 'https://placehold.co/100x100/064e3b/ffffff?text=RAFAILO';
+
+            const itemsSummaryHtml = (order.items && order.items.length) ? `
+                <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3 mb-3 space-y-2 max-h-40 overflow-y-auto">
+                    <p class="text-[11px] font-extrabold text-emerald-900">أصناف الطلب:</p>
+                    ${order.items.map(item => `
+                        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-gray-100 text-xs">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <img src="${item.image || fallbackImage}" alt="${item.name}" onerror="this.src='${fallbackImage}'" class="w-10 h-10 rounded-lg object-cover border border-emerald-100 shrink-0 bg-emerald-950">
+                                <div class="truncate">
+                                    <p class="font-extrabold text-gray-900 truncate">${item.name}</p>
+                                    <p class="text-[10px] text-emerald-700 font-bold">×${item.qty}${item.addons && item.addons.length ? ` • + ${item.addons.join('، ')}` : ''}</p>
+                                </div>
+                            </div>
+                            <span class="font-black text-emerald-900 shrink-0">${(item.unitPrice || 0) * (item.qty || 1)} ج.م</span>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : '';
+
+            container.innerHTML = itemsSummaryHtml + statuses.map((st, idx) => {
+                const isDone = idx <= currentIdx;
+                const isCurrent = idx === currentIdx;
+                return `
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl border ${isCurrent ? 'border-emerald-500 bg-emerald-50' : 'border-gray-100'}">
+                        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${isDone ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-500'}">
+                            ${isDone ? '✓' : idx + 1}
+                        </div>
+                        <span class="text-xs font-extrabold ${isDone ? 'text-emerald-950' : 'text-gray-400'}">${st}</span>
+                        ${isCurrent ? '<span class="mr-auto text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full animate-pulse">الحالة الحالية</span>' : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // دوال لوحة تحكم البارستا والمدير (Admin & Barista)
+        // =====================================================================
+        window.handleAdminNavClick = () => {
+            if (state.isAdminLoggedIn) {
+                const isCurrentlyAdmin = !document.getElementById('admin-view').classList.contains('hidden');
+                switchView(isCurrentlyAdmin ? 'customer' : 'admin');
+            } else {
+                const modal = document.getElementById('admin-login-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        };
+
+        window.closeAdminLoginModal = () => {
+            const modal = document.getElementById('admin-login-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleAdminLogin = (e) => {
+            e.preventDefault();
+            const user = document.getElementById('admin-username').value.trim();
+            const pass = document.getElementById('admin-password').value.trim();
+
+            if ((user === 'admin' || user === 'barista') && pass === '1234') {
+                state.isAdminLoggedIn = true;
+                closeAdminLoginModal();
+                switchView('admin');
+                generateTableQRCodes();
+                showToast('أهلاً بك في لوحة تحكم البارستا والإدارة', 'success');
+            } else {
+                showToast('اسم المستخدم أو كلمة المرور غير صحيحة!', 'error');
+            }
+        };
+
+        window.logoutAdmin = () => {
+            state.isAdminLoggedIn = false;
+            switchView('customer');
+            showToast('تم تسجيل الخروج بنجاح', 'info');
+        };
+
+        window.switchView = (viewName) => {
+            const custView = document.getElementById('customer-view');
+            const adminView = document.getElementById('admin-view');
+            const navText = document.getElementById('admin-nav-text');
+            const navCartBtn = document.getElementById('nav-cart-btn');
+
+            if (viewName === 'admin') {
+                custView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                navText.textContent = 'العودة لمنيو الزبون';
+                navCartBtn.classList.add('hidden');
+            } else {
+                adminView.classList.add('hidden');
+                custView.classList.remove('hidden');
+                navText.textContent = 'لوحة البارستا والإدارة';
+                navCartBtn.classList.remove('hidden');
+            }
+        };
+
+        window.switchAdminTab = (tabName) => {
+            state.activeAdminTab = tabName;
+            ['barista', 'manager', 'qr'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const panel = document.getElementById(`admin-tab-${t}`);
+                if (t === tabName) {
+                    btn.className = "flex-1 min-w-[140px] py-3 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition bg-emerald-800 text-white shadow";
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = "flex-1 min-w-[140px] py-3 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition text-gray-600 hover:bg-emerald-50";
+                    panel.classList.add('hidden');
+                }
+            });
+            if (tabName === 'qr') generateTableQRCodes();
+        };
+
+        window.toggleAudioAlert = () => {
+            state.soundEnabled = !state.soundEnabled;
+            const text = document.getElementById('sound-status-text');
+            text.textContent = state.soundEnabled ? 'التنبيه الصوتي: مُفعّل' : 'التنبيه الصوتي: مكتوم';
+            if (state.soundEnabled) playNotificationSound();
+        };
+
+        // محاكاة وصول طلب تجريبي لاختبار شاشة البارستا والصوت
+        window.simulateTestOrder = async () => {
+            const sampleOrder = {
+                orderNumber: String(Math.floor(1000 + Math.random() * 9000)),
+                customerName: "أحمد محمود (تجريبي)",
+                tableNumber: String(Math.floor(1 + Math.random() * 10)),
+                items: [
+                    { name: "آيس سبانش لاتيه", image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80", category: "القهوة المثلجة", size: "كبير", sugar: "مظبوط", addons: ["صوص كراميل"], notes: "ثلج خفيف", qty: 2, unitPrice: 105 },
+                    { name: "وافل", image: "https://images.unsplash.com/photo-1562376552-0d160a2f238d?auto=format&fit=crop&w=600&q=80", category: "تسالي", size: "قياسي", sugar: "قياسي", addons: ["بيستاشيو"], notes: "", qty: 1, unitPrice: 70 }
+                ],
+                totalPrice: 280,
+                status: "طلب جديد",
+                timeString: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+                timestamp: Date.now()
+            };
+
+            if (isFirebaseReady && currentUser) {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'orders'), sampleOrder);
+            } else {
+                sampleOrder.id = 'sim_' + Date.now();
+                state.orders.unshift(sampleOrder);
+                playNotificationSound();
+                renderBaristaOrders();
+                updateManagerStats();
+                showToast(`🔔 أوردر جديد #${sampleOrder.orderNumber} من ترابيزة ${sampleOrder.tableNumber}!`, 'success');
+            }
+        };
+
+        window.filterOrders = (status) => {
+            state.orderStatusFilter = status;
+            document.querySelectorAll('.order-filter-btn').forEach(btn => {
+                if (btn.dataset.status === status) {
+                    btn.className = "order-filter-btn active bg-emerald-800 text-white px-4 py-2 rounded-xl text-xs font-bold transition";
+                } else {
+                    btn.className = "order-filter-btn bg-gray-100 text-gray-700 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold transition";
+                }
+            });
+            renderBaristaOrders();
+        };
+
+        function renderBaristaOrders() {
+            const grid = document.getElementById('barista-orders-grid');
+            const newCount = state.orders.filter(o => o.status === 'طلب جديد').length;
+            document.getElementById('new-orders-counter').textContent = newCount;
+
+            const filtered = state.orderStatusFilter === 'all' 
+                ? state.orders 
+                : state.orders.filter(o => o.status === state.orderStatusFilter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-12 text-center border border-gray-200">
+                        <i data-lucide="coffee" class="w-12 h-12 text-emerald-300 mx-auto mb-3"></i>
+                        <h4 class="font-extrabold text-gray-700 text-base">لا توجد طلبات في هذا القسم حالياً</h4>
+                        <p class="text-xs text-gray-400 mt-1">ستظهر الطلبات الجديدة هنا فوراً مع صوت تنبيه</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = filtered.map(order => {
+                const isNew = order.status === 'طلب جديد';
+                const statusColors = {
+                    'طلب جديد': 'bg-amber-100 text-amber-900 border-amber-300',
+                    'جاري التحضير': 'bg-blue-100 text-blue-900 border-blue-300',
+                    'جاهز للاستلام': 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                    'تم التسليم': 'bg-gray-100 text-gray-600 border-gray-300'
+                };
+                const waUrl = `https://wa.me/${BARISTA_WHATSAPP}?text=${encodeURIComponent(formatOrderForWhatsApp(order))}`;
+
+                return `
+                    <div class="bg-white rounded-3xl p-5 shadow-sm border-2 ${isNew ? 'new-order-pulse border-emerald-500' : 'border-gray-200'} flex flex-col justify-between">
+                        <div>
+                            <!-- رأس البطاقة -->
+                            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
+                                <div>
+                                    <span class="text-xs font-bold text-gray-400">طلب رقم</span>
+                                    <h4 class="text-xl font-black text-emerald-950">#${order.orderNumber}</h4>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${statusColors[order.status] || ''}">
+                                    ${order.status}
+                                </span>
+                            </div>
+
+                            <!-- بيانات الزبون والترابيزة -->
+                            <div class="bg-emerald-50/70 rounded-2xl p-3 mb-3 flex items-center justify-between text-xs">
+                                <div>
+                                    <p class="font-extrabold text-emerald-950">👤 ${order.customerName}</p>
+                                    <p class="text-emerald-700 font-bold mt-0.5">⏰ ${order.timeString || ''}</p>
+                                </div>
+                                <div class="bg-emerald-800 text-white px-3 py-1.5 rounded-xl font-black text-sm">
+                                    ترابيزة ${order.tableNumber}
+                                </div>
+                            </div>
+
+                            <!-- قائمة الأصناف -->
+                            <div class="space-y-2.5 mb-4 max-h-52 overflow-y-auto pl-1">
+                                ${(order.items || []).map(item => {
+                                    const fallbackImage = 'https://placehold.co/100x100/064e3b/ffffff?text=RAFAILO';
+                                    return `
+                                    <div class="border-b border-dashed border-gray-200 pb-2 text-xs flex items-start gap-2.5">
+                                        <img src="${item.image || fallbackImage}" alt="${item.name}" onerror="this.src='${fallbackImage}'" class="w-12 h-12 rounded-xl object-cover border border-emerald-200 shrink-0 bg-emerald-950">
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex justify-between font-extrabold text-gray-900">
+                                                <span class="truncate">${item.name}</span>
+                                                <span class="bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-md shrink-0">×${item.qty}</span>
+                                            </div>
+                                            ${item.category !== 'الحلويات' ? `<p class="text-gray-600 mt-0.5">الحجم: ${item.size} | السكر: ${item.sugar}</p>` : ''}
+                                            ${item.addons && item.addons.length ? `<p class="text-amber-700 font-bold mt-0.5">+ ${item.addons.join('، ')}</p>` : ''}
+                                            ${item.notes ? `<p class="text-red-600 font-bold mt-0.5 bg-red-50 px-2 py-0.5 rounded">ملاحظة: ${item.notes}</p>` : ''}
+                                        </div>
+                                    </div>
+                                `;}).join('')}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between py-2.5 border-t border-gray-100 mb-3">
+                                <span class="text-xs font-bold text-gray-500">الإجمالي:</span>
+                                <span class="text-lg font-black text-emerald-800">${order.totalPrice} ج.م</span>
+                            </div>
+
+                            <!-- أزرار تغيير الحالة -->
+                            <div class="grid grid-cols-2 gap-2 mb-2.5">
+                                <button onclick="changeOrderStatus('${order.id}', 'جاري التحضير')" class="py-2 px-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition">بدء التحضير</button>
+                                <button onclick="changeOrderStatus('${order.id}', 'جاهز للاستلام')" class="py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition">جاهز للاستلام</button>
+                                <button onclick="changeOrderStatus('${order.id}', 'تم التسليم')" class="col-span-2 py-2 px-2 bg-gray-800 hover:bg-gray-900 text-white rounded-xl text-xs font-bold transition">تأكيد التسليم للزبون</button>
+                            </div>
+
+                            <!-- زر إشعار واتساب -->
+                            <a href="${waUrl}" target="_blank" class="w-full py-2 px-3 bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                <span>إرسال إشعار واتساب (01097247712)</span>
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        window.changeOrderStatus = async (orderId, newStatus) => {
+            try {
+                const ord = state.orders.find(o => o.id === orderId);
+                if (ord) ord.status = newStatus;
+                saveOrdersLocally(state.orders);
+                renderBaristaOrders();
+                updateActiveOrderTracker();
+
+                if (isFirebaseReady && currentUser && !orderId.startsWith('ord_') && !orderId.startsWith('sim_')) {
+                    const orderDoc = doc(db, 'artifacts', appId, 'public', 'data', 'orders', orderId);
+                    await updateDoc(orderDoc, { status: newStatus });
+                }
+                showToast(`تم تحديث حالة الطلب إلى: ${newStatus}`, 'info');
+            } catch (err) {
+                console.error("خطأ في تحديث حالة الطلب:", err);
+            }
+        };
+
+        // =====================================================================
+        // إدارة المدير (الإحصائيات، الأقسام، والمنتجات)
+        // =====================================================================
+        function updateManagerStats() {
+            const totalSales = state.orders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+            document.getElementById('stat-total-sales').textContent = `${totalSales} ج.م`;
+            document.getElementById('stat-total-orders').textContent = state.orders.length;
+            document.getElementById('stat-total-products').textContent = state.products.length;
+        }
+
+        function renderAdminCategories() {
+            const list = document.getElementById('admin-categories-list');
+            list.innerHTML = state.categories.filter(c => c !== 'الكل').map(cat => `
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2">
+                    <span>${cat}</span>
+                    <button onclick="deleteCategory('${cat}')" class="text-red-500 hover:text-red-700 font-black">×</button>
+                </div>
+            `).join('');
+        }
+
+        window.addNewCategory = () => {
+            const input = document.getElementById('new-category-name');
+            const name = input.value.trim();
+            if (!name) return;
+            if (!state.categories.includes(name)) {
+                state.categories.push(name);
+                renderAdminCategories();
+                renderCategoriesBar();
+                showToast(`تم إضافة قسم "${name}"`, 'success');
+            }
+            input.value = '';
+        };
+
+        window.deleteCategory = (cat) => {
+            state.categories = state.categories.filter(c => c !== cat);
+            renderAdminCategories();
+            renderCategoriesBar();
+        };
+
+        function renderAdminProducts() {
+            const tbody = document.getElementById('admin-products-tbody');
+            tbody.innerHTML = state.products.map(p => `
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="p-3.5 flex items-center gap-3">
+                        <img src="${p.image}" alt="${p.name}" onerror="this.src='https://placehold.co/100x100/064e3b/ffffff?text=RAFAILO'" class="w-11 h-11 rounded-xl object-cover">
+                        <span class="font-extrabold text-gray-900">${p.name}</span>
+                    </td>
+                    <td class="p-3.5 text-gray-600 font-bold">${p.category}</td>
+                    <td class="p-3.5 font-black text-emerald-800">${p.price} ج.م</td>
+                    <td class="p-3.5">
+                        <button onclick="toggleProductAvailability('${p.id}')" class="px-3 py-1 rounded-full text-xs font-bold transition ${
+                            p.available ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                        }">
+                            ${p.available ? 'متاح للطلب' : 'متوقف مؤقتاً'}
+                        </button>
+                    </td>
+                    <td class="p-3.5 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <button onclick="openProductFormModal('${p.id}')" class="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition" title="تعديل">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteProduct('${p.id}')" class="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl transition" title="حذف">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        window.openProductFormModal = (productId = null) => {
+            const select = document.getElementById('prod-form-category');
+            select.innerHTML = state.categories.filter(c => c !== 'الكل').map(c => `<option value="${c}">${c}</option>`).join('');
+
+            if (productId) {
+                const p = state.products.find(item => item.id === productId);
+                document.getElementById('prod-form-title').textContent = 'تعديل بيانات المنتج';
+                document.getElementById('edit-prod-id').value = p.id;
+                document.getElementById('prod-form-name').value = p.name;
+                document.getElementById('prod-form-category').value = p.category;
+                document.getElementById('prod-form-price').value = p.price;
+                document.getElementById('prod-form-image').value = p.image;
+                document.getElementById('prod-form-available').checked = p.available;
+            } else {
+                document.getElementById('prod-form-title').textContent = 'إضافة منتج جديد للمنيو';
+                document.getElementById('edit-prod-id').value = '';
+                document.getElementById('prod-form-name').value = '';
+                document.getElementById('prod-form-price').value = '';
+                document.getElementById('prod-form-image').value = 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=600&q=80';
+                document.getElementById('prod-form-available').checked = true;
+            }
+
+            const modal = document.getElementById('product-form-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeProductFormModal = () => {
+            const modal = document.getElementById('product-form-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleImageUpload = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('prod-form-image').value = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.saveProductForm = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-prod-id').value;
+            const productData = {
+                name: document.getElementById('prod-form-name').value.trim(),
+                category: document.getElementById('prod-form-category').value,
+                price: Number(document.getElementById('prod-form-price').value),
+                image: document.getElementById('prod-form-image').value.trim() || 'https://placehold.co/600x400/064e3b/ffffff?text=RAFAILO',
+                available: document.getElementById('prod-form-available').checked
+            };
+
+            try {
+                if (isFirebaseReady && currentUser) {
+                    const productsRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+                    if (id) {
+                        await setDoc(doc(productsRef, id), productData);
+                    } else {
+                        await addDoc(productsRef, productData);
+                    }
+                } else {
+                    if (id) {
+                        const idx = state.products.findIndex(p => p.id === id);
+                        if (idx !== -1) state.products[idx] = { id, ...productData };
+                    } else {
+                        state.products.unshift({ id: 'p_' + Date.now(), ...productData });
+                    }
+                    renderCustomerMenu();
+                    renderAdminProducts();
+                    updateManagerStats();
+                }
+
+                closeProductFormModal();
+                showToast('تم حفظ المنتج بنجاح!', 'success');
+            } catch (err) {
+                console.error("خطأ في حفظ المنتج:", err);
+                showToast('حدث خطأ أثناء حفظ المنتج', 'error');
+            }
+        };
+
+        window.toggleProductAvailability = async (id) => {
+            const p = state.products.find(item => item.id === id);
+            if (!p) return;
+            const newState = !p.available;
+
+            if (isFirebaseReady && currentUser) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', id), { available: newState });
+            } else {
+                p.available = newState;
+                renderCustomerMenu();
+                renderAdminProducts();
+            }
+            showToast(newState ? 'تم تفعيل المنتج' : 'تم إيقاف المنتج مؤقتاً', 'info');
+        };
+
+        window.deleteProduct = async (id) => {
+            if (isFirebaseReady && currentUser) {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', id));
+            } else {
+                state.products = state.products.filter(p => p.id !== id);
+                renderCustomerMenu();
+                renderAdminProducts();
+                updateManagerStats();
+            }
+            showToast('تم حذف المنتج من المنيو', 'info');
+        };
+
+        // =====================================================================
+        // مولد الباركود للترابيزات (Table QR Code Generator)
+        // =====================================================================
+        window.generateTableQRCodes = () => {
+            const count = Math.min(50, Math.max(1, Number(document.getElementById('qr-table-count').value || 8)));
+            const container = document.getElementById('printable-qr-area');
+            container.innerHTML = '';
+
+            // بناء الرابط الأساسي للموقع بدون أي باراميترات قديمة
+            const baseUrl = window.location.href.split('?')[0];
+
+            for (let i = 1; i <= count; i++) {
+                const tableUrl = `${baseUrl}?table=${i}`;
+                const card = document.createElement('div');
+                card.className = "bg-emerald-50/60 border-2 border-emerald-700 rounded-3xl p-5 flex flex-col items-center text-center shadow-sm";
+                card.innerHTML = `
+                    <div class="bg-emerald-900 text-white px-4 py-1 rounded-full text-xs font-black mb-2">رافايلو | RAFAILO</div>
+                    <h4 class="text-lg font-black text-emerald-950 mb-3">ترابيزة رقم ${i}</h4>
+                    <div id="qrcode-box-${i}" class="bg-white p-3 rounded-2xl border border-emerald-200 shadow-inner mb-3"></div>
+                    <p class="text-[11px] font-bold text-emerald-800">امسح الكود بكاميرا هاتفك لفتح المنيو والطلب مباشرة</p>
+                `;
+                container.appendChild(card);
+
+                // توليد رسمة QR الفعلية
+                new QRCode(document.getElementById(`qrcode-box-${i}`), {
+                    text: tableUrl,
+                    width: 140,
+                    height: 140,
+                    colorDark: "#064e3b",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            }
+        };
+
+        // =====================================================================
+        // نظام الإشعارات البصرية (Toasts)
+        // =====================================================================
+        window.showToast = (message, type = 'info') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColors = {
+                success: 'bg-emerald-900 text-white border-emerald-500',
+                error: 'bg-red-700 text-white border-red-400',
+                info: 'bg-gray-900 text-white border-gray-600'
+            };
+            toast.className = `${bgColors[type]} border-r-4 px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold flex items-center justify-between transition transform duration-300`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        function renderAll() {
+            renderCategoriesBar();
+            renderCustomerMenu();
+            renderCart();
+            renderBaristaOrders();
+            renderAdminProducts();
+            renderAdminCategories();
+            updateManagerStats();
+        }
+
+        // بدء تشغيل التطبيق عند اكتمال تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadLocalPersistence();
+            setupInstantLocalSync();
+            checkScannedTableParam();
+            renderAll();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
